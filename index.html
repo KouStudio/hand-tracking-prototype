@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>だー吉の動画に恐竜を重ねる 試作v2</title>
+<title>だー吉の動画に恐竜を重ねる 試作v3</title>
 <style>
   :root{color-scheme:light dark;--bg:#eaf6ff;--card:#ffffffcc;--text:#17324a;--muted:#5b7286;--accent:#1789c9;--accent2:#ff7aa8;--green:#2f9e5f}
   @media(prefers-color-scheme:dark){:root{--bg:#0d1b28;--card:#162b3dcc;--text:#eef7ff;--muted:#a9bfd1;--accent:#45b7ef;--accent2:#ff8fb5;--green:#3fbf76}}
@@ -86,7 +86,7 @@
 
     <ol>
       <li><strong>だー吉の動画を選ぶ</strong>：背景になって、ループ再生されるよ（音は消してある）</li>
-      <li><strong>カメラを始める</strong>：手の位置で恐竜が移動、親指と人差し指を開くと口が開く、手を傾けると体も傾く</li>
+      <li><strong>カメラを始める</strong>：手の位置で恐竜が移動、親指と人差し指を開くと口が開く。指先を右に向けると恐竜も右向き、左に向けると左向き、手のひらを回すと体も傾く</li>
       <li><strong>録画スタート／ストップ</strong>：終わったらプレビューとダウンロードが出てくるよ（720×1280）</li>
       <li><strong>カメラなし</strong>：ドラッグで移動、押すと口が開く、二本指ピンチでも口が開く</li>
     </ol>
@@ -127,7 +127,8 @@
   canvas.width = 720;
   canvas.height = 1280;
 
-  let target = { x: .5, y: .48, mouth: .12, tilt: 0 };
+  let target = { x: .5, y: .48, mouth: .12, tilt: 0, yaw: 1, pitch: 0 };
+  let orientEMA = null; // smoothed hand orientation, kills landmark jitter
   let current = { ...target };
   let handSeenAt = 0;
   let cameraStarted = false;
@@ -203,7 +204,7 @@
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, pointerPos(e));
     if (pointers.size === 1) {
-      const p = pointerPos(e); target.x = p.x; target.y = p.y; target.tilt = (p.x - .5) * .45;
+      const p = pointerPos(e); const dx = p.x - target.x; if (Math.abs(dx) > .004) target.yaw = clamp(dx * 18, -1, 1); target.x = p.x; target.y = p.y; target.tilt = (p.x - .5) * .45;
     } else if (pointers.size >= 2) {
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -234,9 +235,39 @@
     const pinch = Math.hypot(thumb.x - index.x, thumb.y - index.y);
     const handScale = Math.max(.08, Math.hypot(middleBase.x - wrist.x, middleBase.y - wrist.y));
     target.mouth = clamp((pinch / handScale - .18) / .95, 0, 1);
-    const angle = Math.atan2(middleBase.y - wrist.y, middleBase.x - wrist.x);
-    // Upright hand points upward (angle ~= -PI/2); deviation becomes body tilt.
-    target.tilt = clamp((angle + Math.PI / 2) * -0.75, -.65, .65);
+    // --- Hand orientation -> dinosaur facing ---
+    // Work in mirrored screen coords (x flipped) so it matches what the user sees.
+    const M = i => ({ x: 1 - lm[i].x, y: lm[i].y });
+    const w = M(0), iBase = M(5), mBase = M(9), pBase = M(17), mTip = M(12);
+    // Finger direction: wrist -> middle finger (base+tip average is steadier).
+    let fx = (mBase.x + mTip.x) / 2 - w.x, fy = (mBase.y + mTip.y) / 2 - w.y;
+    const fl = Math.hypot(fx, fy) || 1; fx /= fl; fy /= fl;
+    // Palm normal estimate: cross product of wrist->index and wrist->pinky.
+    // Its magnitude shrinks when the palm turns edge-on to the camera.
+    const ax = iBase.x - w.x, ay = iBase.y - w.y, bx = pBase.x - w.x, by = pBase.y - w.y;
+    const crossZ = ax * by - ay * bx;
+    const palmWidth = Math.hypot(iBase.x - pBase.x, iBase.y - pBase.y);
+    const palmLen = Math.hypot(mBase.x - w.x, mBase.y - w.y) || 1;
+    const faceOn = clamp(palmWidth / palmLen, 0, 1.2); // ~0.9 palm to camera, ->0 edge-on
+    // Yaw: fingers pointing right => dino faces right (+1), left => -1.
+    // Palm-to-camera with fingers up keeps the last facing (dead zone).
+    let yaw = target.yaw;
+    if (Math.abs(fx) > .18) yaw = clamp(fx * 1.55, -1, 1);
+    // Edge-on palm narrows the body (2.5D squash), sign keeps facing side.
+    yaw *= .45 + .55 * clamp(faceOn / .9, 0, 1);
+    // Pitch: fingers up = head up (-), fingers down = head down (+).
+    const pitch = clamp(fy * .9, -1, 1);
+    // Roll: deviation of finger direction from straight up.
+    const roll = clamp(Math.atan2(fx, -fy) * .55, -.65, .65);
+    // EMA smoothing on orientation targets to avoid jitter/flip flicker.
+    if (!orientEMA) orientEMA = { yaw, pitch, roll };
+    const a = .32;
+    orientEMA.yaw = lerp(orientEMA.yaw, yaw, a);
+    orientEMA.pitch = lerp(orientEMA.pitch, pitch, a);
+    orientEMA.roll = lerp(orientEMA.roll, roll, a);
+    target.yaw = orientEMA.yaw;
+    target.pitch = orientEMA.pitch;
+    target.tilt = orientEMA.roll;
     badge.textContent = '手の動きを読み取り中';
     statusEl.textContent = 'いい感じ！指を開くと口が開くよ。';
   }
@@ -526,12 +557,18 @@
     current.x = lerp(current.x, target.x, .14);
     current.y = lerp(current.y, target.y, .14);
     current.mouth = lerp(current.mouth, target.mouth, .20);
-    current.tilt = lerp(current.tilt, target.tilt, .12);
+    current.tilt = lerp(current.tilt, target.tilt, .10);
+    current.yaw = lerp(current.yaw, target.yaw, .09);
+    current.pitch = lerp(current.pitch, target.pitch, .09);
     if (!drawBackgroundVideo(w, h)) drawBackground(w, h, t);
     const s = w * (Number(sizeSlider.value) / 100);
     ctx.save();
     ctx.translate(current.x * w, current.y * h);
     ctx.rotate(current.tilt);
+    // Facing: yaw flips/squashes horizontally (passing through a thin
+    // front view when turning), pitch shears + squashes vertically.
+    const sx = Math.sign(current.yaw || 1) * Math.max(.22, Math.abs(current.yaw));
+    ctx.transform(sx, current.pitch * .28, 0, 1 - Math.abs(current.pitch) * .16, 0, 0);
     ctx.shadowColor = '#17324a33'; ctx.shadowBlur = s * .18; ctx.shadowOffsetY = s * .10;
     drawDino(s, current.mouth, t);
     ctx.restore();
