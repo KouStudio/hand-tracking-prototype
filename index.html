@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>だー吉の動画に恐竜を重ねる 試作v5</title>
+<title>だー吉の動画に恐竜を重ねる 試作v6</title>
 <style>
   :root{color-scheme:light dark;--bg:#eaf6ff;--card:#ffffffcc;--text:#17324a;--muted:#5b7286;--accent:#1789c9;--accent2:#ff7aa8;--green:#2f9e5f}
   @media(prefers-color-scheme:dark){:root{--bg:#0d1b28;--card:#162b3dcc;--text:#eef7ff;--muted:#a9bfd1;--accent:#45b7ef;--accent2:#ff8fb5;--green:#3fbf76}}
@@ -557,7 +557,7 @@
 
   // Realistic plush dinosaur frames: body fixed, only jaw/mouth changes.
   // mouth 0..1 (thumb-index distance) crossfades adjacent frames.
-  const dinoFrames = [0,1,2,3,4].map(i => { const im = new Image(); im.src = 'dino-frame-' + i + '.webp'; return im; });
+  const dinoFrames = [0,1,2,3,4].map(i => { const im = new Image(); im.src = 'dino-frame-' + i + '.webp?v=6'; return im; });
   function drawDino(s, mouth, t) {
     const ready = dinoFrames.every(im => im.complete && im.naturalWidth > 0);
     if (!ready) { drawDinoVector(s, mouth, t); return; }
