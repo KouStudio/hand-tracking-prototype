@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>だー吉の動画に恐竜を重ねる 試作v3</title>
+<title>だー吉の動画に恐竜を重ねる 試作v4</title>
 <style>
   :root{color-scheme:light dark;--bg:#eaf6ff;--card:#ffffffcc;--text:#17324a;--muted:#5b7286;--accent:#1789c9;--accent2:#ff7aa8;--green:#2f9e5f}
   @media(prefers-color-scheme:dark){:root{--bg:#0d1b28;--card:#162b3dcc;--text:#eef7ff;--muted:#a9bfd1;--accent:#45b7ef;--accent2:#ff8fb5;--green:#3fbf76}}
@@ -459,7 +459,7 @@
     return true;
   }
 
-  function drawDino(s, mouth, t) {
+  function drawDinoVector(s, mouth, t) {
     const bob = Math.sin(t * .004) * s * .022;
     ctx.translate(0, bob);
     const green = '#58b368', dark = '#3f9252', light = '#a8ddb5', cream = '#fff3cf';
@@ -548,6 +548,30 @@
     for (let i = 0; i < 4; i++) {
       const x = s * (.22 + i * .15);
       ctx.beginPath(); ctx.moveTo(x, s * .05); ctx.lineTo(x + s * .08, s * .05); ctx.lineTo(x + s * .04, -s * .06); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Realistic plush dinosaur frames: body fixed, only jaw/mouth changes.
+  // mouth 0..1 (thumb-index distance) crossfades adjacent frames.
+  const dinoFrames = [0,1,2,3,4].map(i => { const im = new Image(); im.src = 'dino-frame-' + i + '.webp'; return im; });
+  function drawDino(s, mouth, t) {
+    const ready = dinoFrames.every(im => im.complete && im.naturalWidth > 0);
+    if (!ready) { drawDinoVector(s, mouth, t); return; }
+    const bob = Math.sin(t * .004) * s * .022;
+    const size = s * 3.1;
+    ctx.save();
+    ctx.translate(0, bob);
+    ctx.scale(-1, 1); // source faces left; default facing is right
+    const pos = clamp(mouth, 0, 1) * (dinoFrames.length - 1);
+    const i0 = Math.min(dinoFrames.length - 2, Math.floor(pos));
+    const frac = pos - i0;
+    ctx.globalAlpha = 1;
+    ctx.drawImage(dinoFrames[i0], -size/2, -size/2, size, size);
+    if (frac > 0.01) {
+      ctx.globalAlpha = frac;
+      ctx.drawImage(dinoFrames[i0+1], -size/2, -size/2, size, size);
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }
