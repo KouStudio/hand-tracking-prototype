@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>手で動くサメ／ねこ 試作</title>
+<style>
+  :root{color-scheme:light dark;--bg:#eaf6ff;--card:#ffffffcc;--text:#17324a;--muted:#5b7286;--accent:#1789c9;--accent2:#ff7aa8}
+  @media(prefers-color-scheme:dark){:root{--bg:#0d1b28;--card:#162b3dcc;--text:#eef7ff;--muted:#a9bfd1;--accent:#45b7ef;--accent2:#ff8fb5}}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:linear-gradient(180deg,var(--bg),#fff0f6);color:var(--text);min-height:100dvh}
+  @media(prefers-color-scheme:dark){body{background:linear-gradient(180deg,var(--bg),#25182b)}}
+  main{max-width:860px;margin:0 auto;padding:16px}
+  h1{font-size:clamp(24px,6vw,40px);margin:8px 0 4px;letter-spacing:.02em}
+  p{line-height:1.65}.muted{color:var(--muted);font-size:14px}
+  .stage{position:relative;border-radius:28px;overflow:hidden;background:linear-gradient(180deg,#bdeaff 0%,#e8fbff 58%,#fff7d6 100%);box-shadow:0 18px 50px #17324a2b;aspect-ratio:4/5;max-height:72dvh;margin:14px auto;touch-action:none;user-select:none}
+  @media(min-width:700px){.stage{aspect-ratio:16/10}}
+  canvas#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+  video#cam{position:absolute;right:12px;bottom:12px;width:112px;aspect-ratio:3/4;object-fit:cover;border-radius:16px;border:3px solid #ffffffb8;transform:scaleX(-1);opacity:.92;background:#0002}
+  .badge{position:absolute;left:12px;top:12px;background:#ffffffd9;color:#17324a;border-radius:999px;padding:7px 11px;font-size:13px;font-weight:700;box-shadow:0 4px 16px #0002}
+  .panel{background:var(--card);backdrop-filter:blur(10px);border:1px solid #ffffff66;border-radius:22px;padding:14px;box-shadow:0 10px 32px #17324a1f}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  button{appearance:none;border:0;border-radius:999px;padding:12px 17px;font:inherit;font-weight:800;cursor:pointer;background:var(--accent);color:white;box-shadow:0 6px 18px #1789c955}
+  button.secondary{background:#fff;color:#176b99;border:2px solid #b9def3;box-shadow:none}
+  button[aria-pressed="true"]{background:var(--accent2);color:white;border-color:transparent}
+  #status{font-weight:700}.meter{height:10px;background:#dcebf5;border-radius:99px;overflow:hidden;flex:1;min-width:130px}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .08s}
+  ul{padding-left:1.25em;line-height:1.75}.privacy{border-left:5px solid var(--accent);padding-left:12px}
+  code{background:#17324a14;padding:.12em .35em;border-radius:.35em}
+</style>
+</head>
+<body>
+<main>
+  <h1>手で動くサメ／ねこ</h1>
+  <p class="muted">カメラに手を映すと、キャラクターがついてきます。親指と人差し指を開くと口が開き、手を傾けると体も傾きます。</p>
+
+  <section class="stage" id="stage" aria-label="キャラクターのステージ">
+    <canvas id="scene"></canvas>
+    <div class="badge" id="modeBadge">タッチ／マウスで試せます</div>
+    <video id="cam" playsinline muted hidden></video>
+  </section>
+
+  <section class="panel">
+    <div class="row">
+      <button id="startCam" type="button">カメラを始める</button>
+      <button id="sharkBtn" class="secondary" type="button" aria-pressed="true">サメ</button>
+      <button id="catBtn" class="secondary" type="button" aria-pressed="false">グレーのねこ</button>
+    </div>
+    <p id="status" role="status">まずは画面をなぞってみてね。押している間、口が開きます。</p>
+    <div class="row" aria-label="口の開き具合">
+      <span>口</span><div class="meter"><i id="mouthMeter"></i></div><span id="mouthValue">0%</span>
+    </div>
+    <ul>
+      <li><strong>手の位置</strong>：キャラクターが移動</li>
+      <li><strong>親指と人差し指の距離</strong>：口の開き具合</li>
+      <li><strong>手の傾き</strong>：体の回転</li>
+      <li><strong>カメラなし</strong>：ドラッグで移動、押すと口が開く、二本指ピンチでも口が開く</li>
+    </ul>
+    <p class="privacy"><strong>プライバシー：</strong>カメラ映像はこの端末のブラウザ内だけで処理され、録画・保存・送信されません。MediaPipeのプログラムだけをCDNから読み込みます。</p>
+    <p class="muted">スマホではHTTPSのページ、または対応ブラウザで開いてください。ファイルとして直接開くと、ブラウザによってはカメラが許可されない場合があります。その場合もタッチ操作で遊べます。</p>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script>
+(() => {
+  'use strict';
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  const video = document.getElementById('cam');
+  const statusEl = document.getElementById('status');
+  const badge = document.getElementById('modeBadge');
+  const meter = document.getElementById('mouthMeter');
+  const mouthValue = document.getElementById('mouthValue');
+  const startBtn = document.getElementById('startCam');
+  const sharkBtn = document.getElementById('sharkBtn');
+  const catBtn = document.getElementById('catBtn');
+
+  let character = 'shark';
+  let target = { x: .5, y: .48, mouth: .12, tilt: 0 };
+  let current = { ...target };
+  let handSeenAt = 0;
+  let cameraStarted = false;
+  const pointers = new Map();
+  let pinchStart = 0;
+  let mouthStart = .12;
+
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+  }
+  new ResizeObserver(resize).observe(stage);
+  resize();
+
+  function setCharacter(name) {
+    character = name;
+    sharkBtn.setAttribute('aria-pressed', String(name === 'shark'));
+    catBtn.setAttribute('aria-pressed', String(name === 'cat'));
+  }
+  sharkBtn.addEventListener('click', () => setCharacter('shark'));
+  catBtn.addEventListener('click', () => setCharacter('cat'));
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function pointerPos(e) {
+    const r = stage.getBoundingClientRect();
+    return { x: clamp((e.clientX - r.left) / r.width, .08, .92), y: clamp((e.clientY - r.top) / r.height, .12, .88) };
+  }
+  stage.addEventListener('pointerdown', e => {
+    stage.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, pointerPos(e));
+    if (pointers.size === 1) {
+      const p = pointerPos(e); target.x = p.x; target.y = p.y; target.mouth = .88;
+      target.tilt = (p.x - .5) * .45;
+      badge.textContent = 'タッチ／マウス操作中';
+    } else if (pointers.size === 2) {
+      const [a,b] = [...pointers.values()];
+      pinchStart = Math.hypot(a.x-b.x, a.y-b.y); mouthStart = target.mouth;
+    }
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, pointerPos(e));
+    if (pointers.size === 1) {
+      const p = pointerPos(e); target.x = p.x; target.y = p.y; target.tilt = (p.x - .5) * .45;
+    } else if (pointers.size >= 2) {
+      const [a,b] = [...pointers.values()];
+      const d = Math.hypot(a.x-b.x, a.y-b.y);
+      target.x = (a.x+b.x)/2; target.y = (a.y+b.y)/2;
+      target.mouth = clamp(mouthStart + (d - pinchStart) * 2.4, 0, 1);
+      target.tilt = Math.atan2(b.y-a.y, b.x-a.x) * .35;
+    }
+  });
+  function endPointer(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0 && Date.now() - handSeenAt > 1200) target.mouth = .12;
+  }
+  stage.addEventListener('pointerup', endPointer);
+  stage.addEventListener('pointercancel', endPointer);
+
+  function onResults(results) {
+    const lm = results.multiHandLandmarks && results.multiHandLandmarks[0];
+    if (!lm) {
+      if (Date.now() - handSeenAt > 900) statusEl.textContent = '手をカメラに映してね。画面から少し離すと読み取りやすいよ。';
+      return;
+    }
+    handSeenAt = Date.now();
+    const wrist = lm[0], thumb = lm[4], index = lm[8], middleBase = lm[9];
+    // Mirror x so moving your hand right moves the character right on screen.
+    target.x = clamp(1 - middleBase.x, .08, .92);
+    target.y = clamp(middleBase.y, .12, .88);
+    const pinch = Math.hypot(thumb.x-index.x, thumb.y-index.y);
+    const handScale = Math.max(.08, Math.hypot(middleBase.x-wrist.x, middleBase.y-wrist.y));
+    target.mouth = clamp((pinch / handScale - .18) / .95, 0, 1);
+    const angle = Math.atan2(middleBase.y-wrist.y, middleBase.x-wrist.x);
+    // Upright hand points upward (angle ~= -PI/2); deviation becomes body tilt.
+    target.tilt = clamp((angle + Math.PI/2) * -0.75, -.65, .65);
+    badge.textContent = '手の動きを読み取り中';
+    statusEl.textContent = 'いい感じ！指を開くと口が開くよ。';
+  }
+
+  async function startCamera() {
+    if (cameraStarted) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      statusEl.textContent = 'この開き方ではカメラを使えませんでした。タッチ／マウスで試してね。';
+      return;
+    }
+    if (typeof Hands === 'undefined' || typeof Camera === 'undefined') {
+      statusEl.textContent = '手の読み取りプログラムを読み込めませんでした。通信環境を確認するか、タッチで試してね。';
+      return;
+    }
+    startBtn.disabled = true;
+    startBtn.textContent = 'カメラを準備中…';
+    try {
+      const hands = new Hands({
+        locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 0,
+        minDetectionConfidence: .55,
+        minTrackingConfidence: .5
+      });
+      hands.onResults(onResults);
+      const camera = new Camera(video, {
+        onFrame: async () => { await hands.send({ image: video }); },
+        width: 640,
+        height: 480
+      });
+      await camera.start();
+      cameraStarted = true;
+      video.hidden = false;
+      startBtn.textContent = 'カメラ使用中';
+      badge.textContent = '手を映してね';
+      statusEl.textContent = 'カメラ開始。手を映すとキャラクターがついてくるよ。';
+    } catch (err) {
+      console.warn(err);
+      startBtn.disabled = false;
+      startBtn.textContent = 'カメラを始める';
+      badge.textContent = 'タッチ／マウスで試せます';
+      statusEl.textContent = 'カメラが許可されなかったみたい。タッチ／マウスでも同じように遊べるよ。';
+    }
+  }
+  startBtn.addEventListener('click', startCamera);
+
+  function ellipse(x,y,rx,ry,rot,fill) {
+    ctx.beginPath(); ctx.ellipse(x,y,rx,ry,rot,0,Math.PI*2); ctx.fillStyle = fill; ctx.fill();
+  }
+  function circle(x,y,r,fill) { ellipse(x,y,r,r,0,fill); }
+
+  function drawBackground(w,h,t) {
+    const sky = ctx.createLinearGradient(0,0,0,h);
+    sky.addColorStop(0,'#aee7ff'); sky.addColorStop(.62,'#e9fbff'); sky.addColorStop(1,'#fff3bd');
+    ctx.fillStyle = sky; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle = '#ffffffb8';
+    for (let i=0;i<5;i++) {
+      const x = ((i*197 + t*.012) % (w+180)) - 90;
+      const y = 42 + (i%3)*38;
+      ellipse(x,y,54,20,0,'#ffffffb8'); ellipse(x+36,y+4,42,17,0,'#ffffffb8');
+    }
+    ctx.strokeStyle = '#ffffff88'; ctx.lineWidth = Math.max(2,w*.004);
+    for (let i=0;i<4;i++) {
+      ctx.beginPath();
+      for (let x=0;x<=w;x+=18) {
+        const y = h*(.78+i*.055) + Math.sin(x*.025 + t*.002 + i)*5;
+        x===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }
+    for (let i=0;i<18;i++) {
+      const x = (i*83)%w;
+      const y = h - ((t*.025 + i*47) % h);
+      circle(x,y,3+(i%4)*1.6,'#ffffff70');
+    }
+  }
+
+  function drawShark(s,mouth,t) {
+    const bob = Math.sin(t*.004)*s*.025;
+    ctx.translate(0,bob);
+    // tail
+    ctx.beginPath();
+    ctx.moveTo(-s*.72,0); ctx.quadraticCurveTo(-s*1.18,-s*.55,-s*1.08,-s*.08);
+    ctx.quadraticCurveTo(-s*1.22,s*.42,-s*.72,s*.18); ctx.closePath();
+    ctx.fillStyle='#4aa8d8'; ctx.fill();
+    // fins
+    ellipse(-s*.05,-s*.58,s*.34,s*.18,-.55,'#4aa8d8');
+    ellipse(-s*.12,s*.48,s*.36,s*.16,.55,'#67bde4');
+    // body
+    ellipse(0,0,s*.92,s*.58,0,'#69bde6');
+    ellipse(s*.12,s*.24,s*.68,s*.34,0,'#f4fbff');
+    // eye and cheek
+    circle(s*.48,-s*.18,s*.075,'#17324a'); circle(s*.505,-s*.205,s*.025,'#fff');
+    ellipse(s*.33,s*.08,s*.13,s*.07,0,'#ffb7ca99');
+    // mouth: jaw opens with pinch distance
+    const open = .08 + mouth*.62;
+    ctx.save(); ctx.translate(s*.58,s*.16); ctx.rotate(open*.28);
+    ctx.beginPath(); ctx.ellipse(0,0,s*.34,s*(.08+mouth*.24),0,0,Math.PI*2);
+    ctx.fillStyle='#7c2745'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(s*.02,s*(.03+mouth*.12),s*.22,s*(.035+mouth*.09),0,0,Math.PI*2);
+    ctx.fillStyle='#ff8fab'; ctx.fill();
+    ctx.fillStyle='#fff';
+    for (let i=0;i<6;i++) {
+      const x=-s*.24+i*s*.095;
+      ctx.beginPath(); ctx.moveTo(x,-s*(.055+mouth*.15)); ctx.lineTo(x+s*.04,-s*(.055+mouth*.15)); ctx.lineTo(x+s*.02,-s*(.005+mouth*.05)); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawCat(s,mouth,t) {
+    const bob = Math.sin(t*.0035)*s*.018;
+    ctx.translate(0,bob);
+    // tail
+    ctx.strokeStyle='#7d8794'; ctx.lineWidth=s*.20; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(-s*.55,s*.42);
+    ctx.quadraticCurveTo(-s*1.05,s*.35,-s*.92,-s*.18+Math.sin(t*.005)*s*.08); ctx.stroke();
+    // body and paws
+    ellipse(0,s*.38,s*.62,s*.52,0,'#8b96a3');
+    ellipse(0,s*.55,s*.36,s*.32,0,'#d8dee6');
+    ellipse(-s*.38,s*.82,s*.24,s*.13,-.15,'#778391');
+    ellipse(s*.38,s*.82,s*.24,s*.13,.15,'#778391');
+    // ears
+    for (const side of [-1,1]) {
+      ctx.beginPath();
+      ctx.moveTo(side*s*.48,-s*.38); ctx.lineTo(side*s*.62,-s*.88); ctx.lineTo(side*s*.12,-s*.62); ctx.closePath();
+      ctx.fillStyle='#7d8794'; ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(side*s*.43,-s*.47); ctx.lineTo(side*s*.52,-s*.72); ctx.lineTo(side*s*.25,-s*.57); ctx.closePath();
+      ctx.fillStyle='#ffb7ca'; ctx.fill();
+    }
+    // fluffy head
+    circle(0,-s*.18,s*.66,'#98a3af');
+    for (let i=0;i<12;i++) {
+      const a=i/12*Math.PI*2;
+      circle(Math.cos(a)*s*.58,-s*.18+Math.sin(a)*s*.55,s*.20,'#98a3af');
+    }
+    circle(0,-s*.18,s*.58,'#aab4bf');
+    // stripes
+    ctx.strokeStyle='#788594'; ctx.lineWidth=s*.055; ctx.lineCap='round';
+    for (const dx of [-.22,0,.22]) { ctx.beginPath(); ctx.moveTo(dx*s,-s*.68); ctx.lineTo(dx*s*.75,-s*.48); ctx.stroke(); }
+    // eyes: unimpressed, Dakichi-like
+    for (const side of [-1,1]) {
+      ellipse(side*s*.27,-s*.22,s*.105,s*.075,0,'#fff');
+      circle(side*s*.27,-s*.20,s*.045,'#263645');
+      ctx.strokeStyle='#5f6b78'; ctx.lineWidth=s*.035;
+      ctx.beginPath(); ctx.moveTo(side*s*.38,-s*.31); ctx.lineTo(side*s*.17,-s*.27); ctx.stroke();
+    }
+    ellipse(-s*.42,s*.02,s*.12,s*.065,0,'#ffb7ca88');
+    ellipse(s*.42,s*.02,s*.12,s*.065,0,'#ffb7ca88');
+    // nose and mouth
+    ctx.beginPath(); ctx.moveTo(-s*.055,-s*.02); ctx.lineTo(s*.055,-s*.02); ctx.lineTo(0,s*.045); ctx.closePath();
+    ctx.fillStyle='#e97896'; ctx.fill();
+    const open = mouth;
+    ctx.beginPath(); ctx.ellipse(0,s*(.12+open*.08),s*(.10+open*.13),s*(.025+open*.17),0,0,Math.PI*2);
+    ctx.fillStyle= open>.12 ? '#7c2745' : '#5f6b78'; ctx.fill();
+    if (open>.18) ellipse(0,s*(.16+open*.12),s*.11,s*.045,0,'#ff8fab');
+    // whiskers
+    ctx.strokeStyle='#eef3f7'; ctx.lineWidth=s*.022;
+    for (const side of [-1,1]) for (let i=-1;i<=1;i++) {
+      ctx.beginPath(); ctx.moveTo(side*s*.18,s*.03+i*s*.035);
+      ctx.lineTo(side*s*.72,s*(-.02+i*.10)); ctx.stroke();
+    }
+  }
+
+  function frame(t) {
+    const w = canvas.width, h = canvas.height;
+    current.x = lerp(current.x,target.x,.14);
+    current.y = lerp(current.y,target.y,.14);
+    current.mouth = lerp(current.mouth,target.mouth,.20);
+    current.tilt = lerp(current.tilt,target.tilt,.12);
+    drawBackground(w,h,t);
+    const s = Math.min(w,h)*.24;
+    ctx.save();
+    ctx.translate(current.x*w,current.y*h);
+    ctx.rotate(current.tilt);
+    ctx.shadowColor='#17324a33'; ctx.shadowBlur=s*.18; ctx.shadowOffsetY=s*.10;
+    if (character === 'shark') drawShark(s,current.mouth,t); else drawCat(s,current.mouth,t);
+    ctx.restore();
+    const pct = Math.round(current.mouth*100);
+    meter.style.width = pct + '%';
+    mouthValue.textContent = pct + '%';
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
