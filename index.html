@@ -3,59 +3,95 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>手で動く恐竜／ねこ 試作</title>
+<title>だー吉の動画に恐竜を重ねる 試作v2</title>
 <style>
-  :root{color-scheme:light dark;--bg:#eaf6ff;--card:#ffffffcc;--text:#17324a;--muted:#5b7286;--accent:#1789c9;--accent2:#ff7aa8}
-  @media(prefers-color-scheme:dark){:root{--bg:#0d1b28;--card:#162b3dcc;--text:#eef7ff;--muted:#a9bfd1;--accent:#45b7ef;--accent2:#ff8fb5}}
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:linear-gradient(180deg,var(--bg),#fff0f6);color:var(--text);min-height:100dvh}
+  :root{color-scheme:light dark;--bg:#eaf6ff;--card:#ffffffcc;--text:#17324a;--muted:#5b7286;--accent:#1789c9;--accent2:#ff7aa8;--green:#2f9e5f}
+  @media(prefers-color-scheme:dark){:root{--bg:#0d1b28;--card:#162b3dcc;--text:#eef7ff;--muted:#a9bfd1;--accent:#45b7ef;--accent2:#ff8fb5;--green:#3fbf76}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:linear-gradient(180deg,var(--bg),#fff0f6);color:var(--text);min-height:100dvh}
   @media(prefers-color-scheme:dark){body{background:linear-gradient(180deg,var(--bg),#25182b)}}
   main{max-width:860px;margin:0 auto;padding:16px}
   h1{font-size:clamp(24px,6vw,40px);margin:8px 0 4px;letter-spacing:.02em}
-  p{line-height:1.65}.muted{color:var(--muted);font-size:14px}
-  .stage{position:relative;border-radius:28px;overflow:hidden;background:linear-gradient(180deg,#bdeaff 0%,#e8fbff 58%,#fff7d6 100%);box-shadow:0 18px 50px #17324a2b;aspect-ratio:4/5;max-height:72dvh;margin:14px auto;touch-action:none;user-select:none}
-  @media(min-width:700px){.stage{aspect-ratio:16/10}}
+  p{line-height:1.65}
+  .muted{color:var(--muted);font-size:14px}
+  /* 9:16 stage (Shorts shape). Width is capped so the whole stage fits on a phone screen. */
+  .stage{position:relative;border-radius:28px;overflow:hidden;background:linear-gradient(180deg,#bdeaff 0%,#e8fbff 58%,#fff7d6 100%);box-shadow:0 18px 50px #17324a2b;aspect-ratio:9/16;width:min(100%,430px,calc(76dvh * 9 / 16));margin:14px auto;touch-action:none;user-select:none;-webkit-user-select:none}
   canvas#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
-  video#cam{position:absolute;right:12px;bottom:12px;width:112px;aspect-ratio:3/4;object-fit:cover;border-radius:16px;border:3px solid #ffffffb8;transform:scaleX(-1);opacity:.92;background:#0002}
-  .badge{position:absolute;left:12px;top:12px;background:#ffffffd9;color:#17324a;border-radius:999px;padding:7px 11px;font-size:13px;font-weight:700;box-shadow:0 4px 16px #0002}
-  .panel{background:var(--card);backdrop-filter:blur(10px);border:1px solid #ffffff66;border-radius:22px;padding:14px;box-shadow:0 10px 32px #17324a1f}
+  video#cam{position:absolute;right:10px;bottom:10px;width:82px;aspect-ratio:3/4;object-fit:cover;border-radius:14px;border:3px solid #ffffffb8;transform:scaleX(-1);opacity:.92;background:#0002}
+  .badge{position:absolute;left:12px;top:12px;background:#ffffffd9;color:#17324a;border-radius:999px;padding:7px 11px;font-size:13px;font-weight:700;box-shadow:0 4px 16px #0002;max-width:calc(100% - 24px)}
+  .rec-badge{position:absolute;right:12px;top:12px;background:#e63946;color:#fff;border-radius:999px;padding:7px 11px;font-size:13px;font-weight:800;box-shadow:0 4px 16px #0003}
+  .panel{background:var(--card);backdrop-filter:blur(10px);border:1px solid #ffffff66;border-radius:22px;padding:14px;box-shadow:0 10px 32px #17324a1f;margin-top:14px}
   .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-  button{appearance:none;border:0;border-radius:999px;padding:12px 17px;font:inherit;font-weight:800;cursor:pointer;background:var(--accent);color:white;box-shadow:0 6px 18px #1789c955}
+  button,.btn{appearance:none;border:0;border-radius:999px;padding:12px 17px;font:inherit;font-weight:800;cursor:pointer;background:var(--accent);color:white;box-shadow:0 6px 18px #1789c955;display:inline-block;text-align:center}
   button.secondary{background:#fff;color:#176b99;border:2px solid #b9def3;box-shadow:none}
-  button[aria-pressed="true"]{background:var(--accent2);color:white;border-color:transparent}
-  #status{font-weight:700}.meter{height:10px;background:#dcebf5;border-radius:99px;overflow:hidden;flex:1;min-width:130px}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .08s}
-  ul{padding-left:1.25em;line-height:1.75}.privacy{border-left:5px solid var(--accent);padding-left:12px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.recording{background:#e63946;box-shadow:0 6px 18px #e6394655}
+  a.download{background:var(--green);color:#fff;text-decoration:none;border-radius:999px;padding:12px 17px;font-weight:800;display:inline-block;box-shadow:0 6px 18px #2f9e5f55}
+  #status{font-weight:700}
+  .meter{height:10px;background:#dcebf5;border-radius:99px;overflow:hidden;flex:1;min-width:130px}
+  .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .08s}
+  input[type="range"]{flex:1;min-width:140px;accent-color:var(--accent);height:32px}
+  ul,ol{padding-left:1.25em;line-height:1.75}
+  .privacy{border-left:5px solid var(--accent);padding-left:12px}
+  #resultBox{text-align:center}
+  #preview{width:min(240px,72%);aspect-ratio:9/16;object-fit:contain;background:#000;border-radius:18px;display:block;margin:10px auto}
   code{background:#17324a14;padding:.12em .35em;border-radius:.35em}
 </style>
 </head>
 <body>
 <main>
-  <h1>手で動く恐竜／ねこ</h1>
-  <p class="muted">カメラに手を映すと、キャラクターがついてきます。親指と人差し指を開くと口が開き、手を傾けると体も傾きます。</p>
+  <h1>だー吉の動画に、恐竜を重ねてみる</h1>
+  <p class="muted">だー吉の動画を背景にして、小さな恐竜を手の動きで操って、そのまま縦動画（9:16）として録画できる試作だよ。恐竜は脇役、主役はだー吉でいこう🐾</p>
 
-  <section class="stage" id="stage" aria-label="キャラクターのステージ">
-    <canvas id="scene"></canvas>
+  <section class="stage" id="stage" aria-label="恐竜と背景動画のステージ（縦9対16）">
+    <canvas id="scene" width="720" height="1280"></canvas>
     <div class="badge" id="modeBadge">タッチ／マウスで試せます</div>
+    <div class="rec-badge" id="recBadge" hidden>● 録画中 <span id="recTime">0:00</span></div>
     <video id="cam" playsinline muted hidden></video>
   </section>
 
+  <!-- Background video: played locally from an object URL, drawn into the canvas.
+       It is never uploaded anywhere. -->
+  <video id="bgVideo" playsinline muted loop hidden></video>
+
   <section class="panel">
     <div class="row">
-      <button id="startCam" type="button">カメラを始める</button>
-      <button id="dinoBtn" class="secondary" type="button" aria-pressed="true">恐竜</button>
-      <button id="catBtn" class="secondary" type="button" aria-pressed="false">グレーのねこ</button>
+      <label class="btn" for="bgFile">① だー吉の動画を選ぶ</label>
+      <input id="bgFile" type="file" accept="video/*" hidden>
+      <button id="clearBg" class="secondary" type="button" disabled>背景を消す</button>
     </div>
-    <p id="status" role="status">まずは画面をなぞってみてね。押している間、口が開きます。</p>
+    <div class="row" style="margin-top:10px">
+      <button id="startCam" type="button">② カメラを始める</button>
+      <button id="recordBtn" type="button">③ 録画スタート</button>
+    </div>
+    <p id="status" role="status">まずは画面をなぞってみてね。押している間、口が開きます。背景動画を選ぶと、だー吉の上に恐竜が乗るよ。</p>
+    <p class="muted" id="recNote" hidden>このブラウザはページ内の録画に対応していないみたい。恐竜の操作はそのまま遊べるし、残したいときはスマホの画面収録でもOKだよ。</p>
+
+    <div class="row" aria-label="恐竜の大きさ">
+      <span>恐竜の大きさ</span>
+      <input id="sizeSlider" type="range" min="8" max="26" step="1" value="15" aria-label="恐竜の大きさ">
+      <span id="sizeValue">15%</span>
+    </div>
+    <p class="muted">小さめがおすすめ。だー吉が隠れないくらいがちょうどいいと思う。</p>
+
     <div class="row" aria-label="口の開き具合">
       <span>口</span><div class="meter"><i id="mouthMeter"></i></div><span id="mouthValue">0%</span>
     </div>
-    <ul>
-      <li><strong>手の位置</strong>：キャラクターが移動</li>
-      <li><strong>親指と人差し指の距離</strong>：口の開き具合</li>
-      <li><strong>手の傾き</strong>：体の回転</li>
+
+    <div id="resultBox" hidden>
+      <video id="preview" controls playsinline></video>
+      <p><a id="downloadLink" class="download" href="#" download="dino-dakichi.mp4">録画をダウンロード</a></p>
+      <p class="muted">録画は映像だけ（音は入らないよ）。カメラの小窓やボタンも録画には入らないから安心してね。</p>
+    </div>
+
+    <ol>
+      <li><strong>だー吉の動画を選ぶ</strong>：背景になって、ループ再生されるよ（音は消してある）</li>
+      <li><strong>カメラを始める</strong>：手の位置で恐竜が移動、親指と人差し指を開くと口が開く、手を傾けると体も傾く</li>
+      <li><strong>録画スタート／ストップ</strong>：終わったらプレビューとダウンロードが出てくるよ（720×1280）</li>
       <li><strong>カメラなし</strong>：ドラッグで移動、押すと口が開く、二本指ピンチでも口が開く</li>
-    </ul>
-    <p class="privacy"><strong>プライバシー：</strong>カメラ映像はこの端末のブラウザ内だけで処理され、録画・保存・送信されません。MediaPipeのプログラムだけをCDNから読み込みます。</p>
-    <p class="muted">スマホではHTTPSのページ、または対応ブラウザで開いてください。ファイルとして直接開くと、ブラウザによってはカメラが許可されない場合があります。その場合もタッチ操作で遊べます。</p>
+    </ol>
+    <p class="privacy"><strong>プライバシー：</strong>カメラ映像も、選んだだー吉の動画も、この端末のブラウザの中だけで処理されるよ。どこにも送信・アップロードされないし、録画した動画もダウンロードするまでは端末の中だけ。外から読み込むのは、手の読み取りプログラム（MediaPipe）だけだよ。</p>
+    <p class="muted">スマホではHTTPSのページで開いてね。ファイルとして直接開くと、ブラウザによってはカメラや録画が許可されない場合があるよ。その場合もタッチ操作で遊べます。</p>
   </section>
 </main>
 
@@ -68,15 +104,29 @@
   const canvas = document.getElementById('scene');
   const ctx = canvas.getContext('2d');
   const video = document.getElementById('cam');
+  const bgVideo = document.getElementById('bgVideo');
+  const bgFile = document.getElementById('bgFile');
+  const clearBgBtn = document.getElementById('clearBg');
   const statusEl = document.getElementById('status');
   const badge = document.getElementById('modeBadge');
   const meter = document.getElementById('mouthMeter');
   const mouthValue = document.getElementById('mouthValue');
   const startBtn = document.getElementById('startCam');
-  const dinoBtn = document.getElementById('dinoBtn');
-  const catBtn = document.getElementById('catBtn');
+  const recordBtn = document.getElementById('recordBtn');
+  const recBadge = document.getElementById('recBadge');
+  const recTime = document.getElementById('recTime');
+  const recNote = document.getElementById('recNote');
+  const sizeSlider = document.getElementById('sizeSlider');
+  const sizeValue = document.getElementById('sizeValue');
+  const resultBox = document.getElementById('resultBox');
+  const preview = document.getElementById('preview');
+  const downloadLink = document.getElementById('downloadLink');
 
-  let character = 'dino';
+  // Fixed internal resolution: 720x1280 (9:16), so recordings are Shorts-shaped
+  // no matter how big the stage is displayed on screen.
+  canvas.width = 720;
+  canvas.height = 1280;
+
   let target = { x: .5, y: .48, mouth: .12, tilt: 0 };
   let current = { ...target };
   let handSeenAt = 0;
@@ -84,27 +134,55 @@
   const pointers = new Map();
   let pinchStart = 0;
   let mouthStart = .12;
-
-  function resize() {
-    const r = stage.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(r.width * dpr);
-    canvas.height = Math.round(r.height * dpr);
-  }
-  new ResizeObserver(resize).observe(stage);
-  resize();
-
-  function setCharacter(name) {
-    character = name;
-    dinoBtn.setAttribute('aria-pressed', String(name === 'dino'));
-    catBtn.setAttribute('aria-pressed', String(name === 'cat'));
-  }
-  dinoBtn.addEventListener('click', () => setCharacter('dino'));
-  catBtn.addEventListener('click', () => setCharacter('cat'));
+  let bgObjectUrl = null;
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function lerp(a, b, t) { return a + (b - a) * t; }
 
+  // ---- Dinosaur size slider (small by default: Dakichi stays the star) ----
+  sizeSlider.addEventListener('input', () => {
+    sizeValue.textContent = sizeSlider.value + '%';
+  });
+
+  // ---- Background video picker (object URL only; nothing is uploaded) ----
+  bgFile.addEventListener('change', async () => {
+    const file = bgFile.files && bgFile.files[0];
+    if (!file) return;
+    if (bgObjectUrl) URL.revokeObjectURL(bgObjectUrl);
+    bgObjectUrl = URL.createObjectURL(file);
+    bgVideo.src = bgObjectUrl;
+    bgVideo.muted = true;
+    bgVideo.loop = true;
+    clearBgBtn.disabled = false;
+    statusEl.textContent = '背景動画を読み込み中…';
+    try {
+      await bgVideo.play();
+      statusEl.textContent = '背景にだー吉が来たよ！恐竜を重ねて遊んでみてね。動画はこの端末の中だけで再生されてるよ。';
+    } catch (err) {
+      console.warn(err);
+      statusEl.textContent = '動画の再生を始められなかったみたい。画面を一度タップしてから、もう一度選んでみてね。';
+    }
+  });
+  bgVideo.addEventListener('error', () => {
+    if (!bgVideo.src) return;
+    statusEl.textContent = 'この動画形式はブラウザで再生できなかったみたい。mp4形式の動画だと再生しやすいよ。';
+  });
+  clearBgBtn.addEventListener('click', () => {
+    bgVideo.pause();
+    bgVideo.removeAttribute('src');
+    bgVideo.load();
+    if (bgObjectUrl) { URL.revokeObjectURL(bgObjectUrl); bgObjectUrl = null; }
+    bgFile.value = '';
+    clearBgBtn.disabled = true;
+    statusEl.textContent = '背景を消したよ。空の背景に戻ったね。';
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && bgVideo.src && bgVideo.paused) {
+      bgVideo.play().catch(() => {});
+    }
+  });
+
+  // ---- Touch / mouse fallback (same as v1) ----
   function pointerPos(e) {
     const r = stage.getBoundingClientRect();
     return { x: clamp((e.clientX - r.left) / r.width, .08, .92), y: clamp((e.clientY - r.top) / r.height, .12, .88) };
@@ -117,8 +195,8 @@
       target.tilt = (p.x - .5) * .45;
       badge.textContent = 'タッチ／マウス操作中';
     } else if (pointers.size === 2) {
-      const [a,b] = [...pointers.values()];
-      pinchStart = Math.hypot(a.x-b.x, a.y-b.y); mouthStart = target.mouth;
+      const [a, b] = [...pointers.values()];
+      pinchStart = Math.hypot(a.x - b.x, a.y - b.y); mouthStart = target.mouth;
     }
   });
   stage.addEventListener('pointermove', e => {
@@ -127,11 +205,11 @@
     if (pointers.size === 1) {
       const p = pointerPos(e); target.x = p.x; target.y = p.y; target.tilt = (p.x - .5) * .45;
     } else if (pointers.size >= 2) {
-      const [a,b] = [...pointers.values()];
-      const d = Math.hypot(a.x-b.x, a.y-b.y);
-      target.x = (a.x+b.x)/2; target.y = (a.y+b.y)/2;
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      target.x = (a.x + b.x) / 2; target.y = (a.y + b.y) / 2;
       target.mouth = clamp(mouthStart + (d - pinchStart) * 2.4, 0, 1);
-      target.tilt = Math.atan2(b.y-a.y, b.x-a.x) * .35;
+      target.tilt = Math.atan2(b.y - a.y, b.x - a.x) * .35;
     }
   });
   function endPointer(e) {
@@ -141,6 +219,7 @@
   stage.addEventListener('pointerup', endPointer);
   stage.addEventListener('pointercancel', endPointer);
 
+  // ---- Hand tracking (same as v1) ----
   function onResults(results) {
     const lm = results.multiHandLandmarks && results.multiHandLandmarks[0];
     if (!lm) {
@@ -149,15 +228,15 @@
     }
     handSeenAt = Date.now();
     const wrist = lm[0], thumb = lm[4], index = lm[8], middleBase = lm[9];
-    // Mirror x so moving your hand right moves the character right on screen.
+    // Mirror x so moving your hand right moves the dinosaur right on screen.
     target.x = clamp(1 - middleBase.x, .08, .92);
     target.y = clamp(middleBase.y, .12, .88);
-    const pinch = Math.hypot(thumb.x-index.x, thumb.y-index.y);
-    const handScale = Math.max(.08, Math.hypot(middleBase.x-wrist.x, middleBase.y-wrist.y));
+    const pinch = Math.hypot(thumb.x - index.x, thumb.y - index.y);
+    const handScale = Math.max(.08, Math.hypot(middleBase.x - wrist.x, middleBase.y - wrist.y));
     target.mouth = clamp((pinch / handScale - .18) / .95, 0, 1);
-    const angle = Math.atan2(middleBase.y-wrist.y, middleBase.x-wrist.x);
+    const angle = Math.atan2(middleBase.y - wrist.y, middleBase.x - wrist.x);
     // Upright hand points upward (angle ~= -PI/2); deviation becomes body tilt.
-    target.tilt = clamp((angle + Math.PI/2) * -0.75, -.65, .65);
+    target.tilt = clamp((angle + Math.PI / 2) * -0.75, -.65, .65);
     badge.textContent = '手の動きを読み取り中';
     statusEl.textContent = 'いい感じ！指を開くと口が開くよ。';
   }
@@ -195,213 +274,268 @@
       video.hidden = false;
       startBtn.textContent = 'カメラ使用中';
       badge.textContent = '手を映してね';
-      statusEl.textContent = 'カメラ開始。手を映すとキャラクターがついてくるよ。';
+      statusEl.textContent = 'カメラ開始。手を映すと恐竜がついてくるよ。';
     } catch (err) {
       console.warn(err);
       startBtn.disabled = false;
-      startBtn.textContent = 'カメラを始める';
+      startBtn.textContent = '② カメラを始める';
       badge.textContent = 'タッチ／マウスで試せます';
       statusEl.textContent = 'カメラが許可されなかったみたい。タッチ／マウスでも同じように遊べるよ。';
     }
   }
   startBtn.addEventListener('click', startCamera);
 
-  function ellipse(x,y,rx,ry,rot,fill) {
-    ctx.beginPath(); ctx.ellipse(x,y,rx,ry,rot,0,Math.PI*2); ctx.fillStyle = fill; ctx.fill();
-  }
-  function circle(x,y,r,fill) { ellipse(x,y,r,r,0,fill); }
+  // ---- Recording: canvas.captureStream + MediaRecorder (mp4 if supported, else webm) ----
+  let recorder = null;
+  let recordedChunks = [];
+  let recordedUrl = null;
+  let recordedMime = '';
+  let recordStartedAt = 0;
+  let recordTimer = null;
 
-  function drawBackground(w,h,t) {
-    const sky = ctx.createLinearGradient(0,0,0,h);
-    sky.addColorStop(0,'#aee7ff'); sky.addColorStop(.62,'#e9fbff'); sky.addColorStop(1,'#fff3bd');
-    ctx.fillStyle = sky; ctx.fillRect(0,0,w,h);
-    ctx.fillStyle = '#ffffffb8';
-    for (let i=0;i<5;i++) {
-      const x = ((i*197 + t*.012) % (w+180)) - 90;
-      const y = 42 + (i%3)*38;
-      ellipse(x,y,54,20,0,'#ffffffb8'); ellipse(x+36,y+4,42,17,0,'#ffffffb8');
+  function recordingSupported() {
+    return typeof MediaRecorder !== 'undefined' && typeof canvas.captureStream === 'function';
+  }
+  if (!recordingSupported()) recNote.hidden = false;
+
+  function pickMimeType() {
+    const candidates = [
+      'video/mp4;codecs=avc1',
+      'video/mp4',
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm'
+    ];
+    if (typeof MediaRecorder.isTypeSupported !== 'function') return '';
+    for (const type of candidates) {
+      if (MediaRecorder.isTypeSupported(type)) return type;
     }
-    ctx.strokeStyle = '#ffffff88'; ctx.lineWidth = Math.max(2,w*.004);
-    for (let i=0;i<4;i++) {
+    return '';
+  }
+
+  function formatTime(ms) {
+    const sec = Math.floor(ms / 1000);
+    return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  }
+
+  function finishRecording() {
+    clearInterval(recordTimer);
+    recordTimer = null;
+    recordBtn.textContent = '③ 録画スタート';
+    recordBtn.classList.remove('recording');
+    recBadge.hidden = true;
+    if (!recordedChunks.length) {
+      statusEl.textContent = '録画データが空だったみたい。もう一度試してみてね。';
+      return;
+    }
+    const blob = new Blob(recordedChunks, { type: recordedMime || 'video/webm' });
+    const ext = (recordedMime || '').includes('mp4') ? 'mp4' : 'webm';
+    if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+    recordedUrl = URL.createObjectURL(blob);
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    downloadLink.href = recordedUrl;
+    downloadLink.download = 'dino-dakichi-' + stamp + '.' + ext;
+    downloadLink.textContent = '録画をダウンロード（.' + ext + '）';
+    preview.src = recordedUrl;
+    resultBox.hidden = false;
+    statusEl.textContent = 'できた！下のプレビューで確認して、よければダウンロードしてね。';
+    resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function toggleRecording() {
+    if (recorder && recorder.state === 'recording') {
+      recorder.stop();
+      return;
+    }
+    if (!recordingSupported()) {
+      recNote.hidden = false;
+      statusEl.textContent = 'このブラウザはページ内の録画に対応していないみたい。恐竜の操作はできるし、残したいときはスマホの画面収録でもOKだよ。';
+      return;
+    }
+    try {
+      const stream = canvas.captureStream(30);
+      const mime = pickMimeType();
+      const options = { videoBitsPerSecond: 8000000 };
+      if (mime) options.mimeType = mime;
+      recorder = new MediaRecorder(stream, options);
+      recordedMime = recorder.mimeType || mime || 'video/webm';
+      recordedChunks = [];
+      recorder.addEventListener('dataavailable', e => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+      });
+      recorder.addEventListener('stop', finishRecording);
+      recorder.addEventListener('error', err => {
+        console.warn(err);
+        statusEl.textContent = '録画でエラーが出ちゃったみたい。もう一度試してみてね。';
+      });
+      recorder.start(250);
+      recordStartedAt = Date.now();
+      recTime.textContent = '0:00';
+      recBadge.hidden = false;
+      recordBtn.textContent = '■ 録画ストップ';
+      recordBtn.classList.add('recording');
+      recordTimer = setInterval(() => {
+        recTime.textContent = formatTime(Date.now() - recordStartedAt);
+      }, 250);
+      statusEl.textContent = '録画中…！カメラの小窓やボタンは録画に入らないよ。終わったらストップを押してね。';
+    } catch (err) {
+      console.warn(err);
+      statusEl.textContent = '録画を始められなかったみたい。このブラウザでは対応していない可能性があるよ。画面収録でも残せるよ。';
+    }
+  }
+  recordBtn.addEventListener('click', toggleRecording);
+
+  // ---- Drawing ----
+  function ellipse(x, y, rx, ry, rot, fill) {
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill();
+  }
+  function circle(x, y, r, fill) { ellipse(x, y, r, r, 0, fill); }
+
+  function drawBackground(w, h, t) {
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#aee7ff'); sky.addColorStop(.62, '#e9fbff'); sky.addColorStop(1, '#fff3bd');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#ffffffb8';
+    for (let i = 0; i < 5; i++) {
+      const x = ((i * 197 + t * .012) % (w + 180)) - 90;
+      const y = 42 + (i % 3) * 38;
+      ellipse(x, y, 54, 20, 0, '#ffffffb8'); ellipse(x + 36, y + 4, 42, 17, 0, '#ffffffb8');
+    }
+    ctx.strokeStyle = '#ffffff88'; ctx.lineWidth = Math.max(2, w * .004);
+    for (let i = 0; i < 4; i++) {
       ctx.beginPath();
-      for (let x=0;x<=w;x+=18) {
-        const y = h*(.78+i*.055) + Math.sin(x*.025 + t*.002 + i)*5;
-        x===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+      for (let x = 0; x <= w; x += 18) {
+        const y = h * (.78 + i * .055) + Math.sin(x * .025 + t * .002 + i) * 5;
+        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
       }
       ctx.stroke();
     }
-    for (let i=0;i<18;i++) {
-      const x = (i*83)%w;
-      const y = h - ((t*.025 + i*47) % h);
-      circle(x,y,3+(i%4)*1.6,'#ffffff70');
+    for (let i = 0; i < 18; i++) {
+      const x = (i * 83) % w;
+      const y = h - ((t * .025 + i * 47) % h);
+      circle(x, y, 3 + (i % 4) * 1.6, '#ffffff70');
     }
   }
 
+  // Draw the chosen background video cover-fit (fills 9:16, center-cropped).
+  // Returns false when no video is ready, so the caller falls back to the gradient.
+  function drawBackgroundVideo(w, h) {
+    if (!bgVideo.src || bgVideo.readyState < 2 || !bgVideo.videoWidth || !bgVideo.videoHeight) return false;
+    const scale = Math.max(w / bgVideo.videoWidth, h / bgVideo.videoHeight);
+    const dw = bgVideo.videoWidth * scale;
+    const dh = bgVideo.videoHeight * scale;
+    ctx.drawImage(bgVideo, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    return true;
+  }
 
-  function drawDino(s,mouth,t) {
-    const bob = Math.sin(t*.004)*s*.022;
-    ctx.translate(0,bob);
-    const green='#58b368', dark='#3f9252', light='#a8ddb5', cream='#fff3cf';
+  function drawDino(s, mouth, t) {
+    const bob = Math.sin(t * .004) * s * .022;
+    ctx.translate(0, bob);
+    const green = '#58b368', dark = '#3f9252', light = '#a8ddb5', cream = '#fff3cf';
     // tail (plush, tapered)
     ctx.beginPath();
-    ctx.moveTo(-s*.45,s*.35);
-    ctx.quadraticCurveTo(-s*1.25,s*.55,-s*1.35,s*.05);
-    ctx.quadraticCurveTo(-s*.95,-s*.05,-s*.55,-s*.05);
-    ctx.closePath(); ctx.fillStyle=dark; ctx.fill();
+    ctx.moveTo(-s * .45, s * .35);
+    ctx.quadraticCurveTo(-s * 1.25, s * .55, -s * 1.35, s * .05);
+    ctx.quadraticCurveTo(-s * .95, -s * .05, -s * .55, -s * .05);
+    ctx.closePath(); ctx.fillStyle = dark; ctx.fill();
     // back spikes
-    ctx.fillStyle='#ffd166';
-    for(let i=0;i<4;i++){
-      const x=-s*(.55-i*.28), y=-s*(.28+i*.16);
-      ctx.beginPath(); ctx.moveTo(x-s*.14,y+s*.12); ctx.lineTo(x,y-s*.18); ctx.lineTo(x+s*.14,y+s*.12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    for (let i = 0; i < 4; i++) {
+      const x = -s * (.55 - i * .28), y = -s * (.28 + i * .16);
+      ctx.beginPath(); ctx.moveTo(x - s * .14, y + s * .12); ctx.lineTo(x, y - s * .18); ctx.lineTo(x + s * .14, y + s * .12); ctx.closePath(); ctx.fill();
     }
     // legs / feet
-    ellipse(-s*.28,s*.82,s*.30,s*.16,-.08,dark);
-    ellipse(s*.30,s*.82,s*.30,s*.16,.08,dark);
-    ctx.fillStyle='#fff';
-    for(const fx of [-.42,-.28,-.14,.16,.30,.44]){
-      ctx.beginPath(); ctx.moveTo(fx*s,s*.90); ctx.lineTo((fx+.05)*s,s*.90); ctx.lineTo((fx+.025)*s,s*.99); ctx.closePath(); ctx.fill();
+    ellipse(-s * .28, s * .82, s * .30, s * .16, -.08, dark);
+    ellipse(s * .30, s * .82, s * .30, s * .16, .08, dark);
+    ctx.fillStyle = '#fff';
+    for (const fx of [-.42, -.28, -.14, .16, .30, .44]) {
+      ctx.beginPath(); ctx.moveTo(fx * s, s * .90); ctx.lineTo((fx + .05) * s, s * .90); ctx.lineTo((fx + .025) * s, s * .99); ctx.closePath(); ctx.fill();
     }
     // body
-    ellipse(-s*.05,s*.28,s*.58,s*.62,-.08,green);
-    ellipse(s*.08,s*.42,s*.34,s*.44,-.05,cream);
+    ellipse(-s * .05, s * .28, s * .58, s * .62, -.08, green);
+    ellipse(s * .08, s * .42, s * .34, s * .44, -.05, cream);
     // belly stitch lines
-    ctx.strokeStyle='#e8cf9a'; ctx.lineWidth=s*.025; ctx.setLineDash([s*.05,s*.045]);
-    for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(s*.08,s*(.22+i*.22),s*.24,Math.PI*.15,Math.PI*.85);ctx.stroke();}
+    ctx.strokeStyle = '#e8cf9a'; ctx.lineWidth = s * .025; ctx.setLineDash([s * .05, s * .045]);
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(s * .08, s * (.22 + i * .22), s * .24, Math.PI * .15, Math.PI * .85); ctx.stroke(); }
     ctx.setLineDash([]);
     // tiny T-rex arm
-    ctx.save(); ctx.translate(s*.38,s*.22); ctx.rotate(-.5+Math.sin(t*.006)*.12);
-    ellipse(s*.14,0,s*.20,s*.09,.2,dark);
-    ctx.fillStyle='#fff';
-    for(let i=0;i<2;i++){ctx.beginPath();ctx.moveTo(s*.28,s*(-.05+i*.09));ctx.lineTo(s*.38,s*(-.02+i*.09));ctx.lineTo(s*.28,s*(.02+i*.09));ctx.closePath();ctx.fill();}
+    ctx.save(); ctx.translate(s * .38, s * .22); ctx.rotate(-.5 + Math.sin(t * .006) * .12);
+    ellipse(s * .14, 0, s * .20, s * .09, .2, dark);
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.moveTo(s * .28, s * (-.05 + i * .09)); ctx.lineTo(s * .38, s * (-.02 + i * .09)); ctx.lineTo(s * .28, s * (.02 + i * .09)); ctx.closePath(); ctx.fill(); }
     ctx.restore();
     // big head
-    ellipse(s*.28,-s*.42,s*.72,s*.52,-.05,green);
-    ellipse(s*.62,-s*.30,s*.48,s*.34,-.03,light); // snout
+    ellipse(s * .28, -s * .42, s * .72, s * .52, -.05, green);
+    ellipse(s * .62, -s * .30, s * .48, s * .34, -.03, light); // snout
     // nostrils
-    circle(s*.88,-s*.42,s*.035,dark); circle(s*.74,-s*.46,s*.03,dark);
+    circle(s * .88, -s * .42, s * .035, dark); circle(s * .74, -s * .46, s * .03, dark);
     // eye
-    circle(s*.28,-s*.58,s*.11,'#fff'); circle(s*.31,-s*.57,s*.06,'#17324a'); circle(s*.335,-s*.595,s*.02,'#fff');
+    circle(s * .28, -s * .58, s * .11, '#fff'); circle(s * .31, -s * .57, s * .06, '#17324a'); circle(s * .335, -s * .595, s * .02, '#fff');
     // brow ridge
-    ctx.strokeStyle=dark; ctx.lineWidth=s*.05; ctx.lineCap='round';
-    ctx.beginPath(); ctx.moveTo(s*.13,-s*.72); ctx.quadraticCurveTo(s*.30,-s*.80,s*.45,-s*.70); ctx.stroke();
-    ellipse(s*.05,-s*.28,s*.13,s*.07,0,'#ffb7ca99'); // cheek
+    ctx.strokeStyle = dark; ctx.lineWidth = s * .05; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(s * .13, -s * .72); ctx.quadraticCurveTo(s * .30, -s * .80, s * .45, -s * .70); ctx.stroke();
+    ellipse(s * .05, -s * .28, s * .13, s * .07, 0, '#ffb7ca99'); // cheek
     // mouth cavity (grows with mouth)
     const jaw = mouth; // 0..1
     ctx.save();
-    ctx.translate(s*.30,-s*.12);
+    ctx.translate(s * .30, -s * .12);
     // dark mouth interior wedge between upper jaw and lower jaw
     ctx.beginPath();
-    ctx.moveTo(0,0);
-    ctx.lineTo(s*.78,-s*.02);
-    ctx.lineTo(s*.72, s*(.05+jaw*.52));
-    ctx.quadraticCurveTo(s*.35, s*(.10+jaw*.42), 0, s*(.04+jaw*.18));
-    ctx.closePath(); ctx.fillStyle='#7c2745'; ctx.fill();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(s * .78, -s * .02);
+    ctx.lineTo(s * .72, s * (.05 + jaw * .52));
+    ctx.quadraticCurveTo(s * .35, s * (.10 + jaw * .42), 0, s * (.04 + jaw * .18));
+    ctx.closePath(); ctx.fillStyle = '#7c2745'; ctx.fill();
     // tongue
-    if(jaw>.08){
+    if (jaw > .08) {
       ctx.beginPath();
-      ctx.ellipse(s*.42, s*(.06+jaw*.40), s*.26, s*(.04+jaw*.09), .08, 0, Math.PI*2);
-      ctx.fillStyle='#ff8fab'; ctx.fill();
+      ctx.ellipse(s * .42, s * (.06 + jaw * .40), s * .26, s * (.04 + jaw * .09), .08, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff8fab'; ctx.fill();
     }
     // upper teeth hanging down
-    ctx.fillStyle='#fff';
-    for(let i=0;i<5;i++){
-      const x=s*(.14+i*.15);
-      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+s*.09,0); ctx.lineTo(x+s*.045,s*.13); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 5; i++) {
+      const x = s * (.14 + i * .15);
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + s * .09, 0); ctx.lineTo(x + s * .045, s * .13); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
     // lower jaw flap rotating open around hinge
     ctx.save();
-    ctx.translate(s*.30,-s*.12);
-    ctx.rotate(jaw*.55);
+    ctx.translate(s * .30, -s * .12);
+    ctx.rotate(jaw * .55);
     ctx.beginPath();
-    ctx.moveTo(-s*.05,-s*.02);
-    ctx.quadraticCurveTo(s*.45,s*.10,s*.80,s*.02);
-    ctx.quadraticCurveTo(s*.78,s*.22,s*.40,s*.26);
-    ctx.quadraticCurveTo(s*.05,s*.24,-s*.05,s*.08);
-    ctx.closePath(); ctx.fillStyle=light; ctx.fill();
-    ctx.strokeStyle=dark; ctx.lineWidth=s*.02; ctx.setLineDash([s*.045,s*.04]);
-    ctx.beginPath(); ctx.moveTo(s*.02,s*.10); ctx.quadraticCurveTo(s*.42,s*.20,s*.74,s*.08); ctx.stroke();
+    ctx.moveTo(-s * .05, -s * .02);
+    ctx.quadraticCurveTo(s * .45, s * .10, s * .80, s * .02);
+    ctx.quadraticCurveTo(s * .78, s * .22, s * .40, s * .26);
+    ctx.quadraticCurveTo(s * .05, s * .24, -s * .05, s * .08);
+    ctx.closePath(); ctx.fillStyle = light; ctx.fill();
+    ctx.strokeStyle = dark; ctx.lineWidth = s * .02; ctx.setLineDash([s * .045, s * .04]);
+    ctx.beginPath(); ctx.moveTo(s * .02, s * .10); ctx.quadraticCurveTo(s * .42, s * .20, s * .74, s * .08); ctx.stroke();
     ctx.setLineDash([]);
     // lower teeth pointing up
-    ctx.fillStyle='#fff';
-    for(let i=0;i<4;i++){
-      const x=s*(.22+i*.15);
-      ctx.beginPath(); ctx.moveTo(x,s*.05); ctx.lineTo(x+s*.08,s*.05); ctx.lineTo(x+s*.04,-s*.06); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 4; i++) {
+      const x = s * (.22 + i * .15);
+      ctx.beginPath(); ctx.moveTo(x, s * .05); ctx.lineTo(x + s * .08, s * .05); ctx.lineTo(x + s * .04, -s * .06); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
-  }
-
-
-  function drawCat(s,mouth,t) {
-    const bob = Math.sin(t*.0035)*s*.018;
-    ctx.translate(0,bob);
-    // tail
-    ctx.strokeStyle='#7d8794'; ctx.lineWidth=s*.20; ctx.lineCap='round';
-    ctx.beginPath(); ctx.moveTo(-s*.55,s*.42);
-    ctx.quadraticCurveTo(-s*1.05,s*.35,-s*.92,-s*.18+Math.sin(t*.005)*s*.08); ctx.stroke();
-    // body and paws
-    ellipse(0,s*.38,s*.62,s*.52,0,'#8b96a3');
-    ellipse(0,s*.55,s*.36,s*.32,0,'#d8dee6');
-    ellipse(-s*.38,s*.82,s*.24,s*.13,-.15,'#778391');
-    ellipse(s*.38,s*.82,s*.24,s*.13,.15,'#778391');
-    // ears
-    for (const side of [-1,1]) {
-      ctx.beginPath();
-      ctx.moveTo(side*s*.48,-s*.38); ctx.lineTo(side*s*.62,-s*.88); ctx.lineTo(side*s*.12,-s*.62); ctx.closePath();
-      ctx.fillStyle='#7d8794'; ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(side*s*.43,-s*.47); ctx.lineTo(side*s*.52,-s*.72); ctx.lineTo(side*s*.25,-s*.57); ctx.closePath();
-      ctx.fillStyle='#ffb7ca'; ctx.fill();
-    }
-    // fluffy head
-    circle(0,-s*.18,s*.66,'#98a3af');
-    for (let i=0;i<12;i++) {
-      const a=i/12*Math.PI*2;
-      circle(Math.cos(a)*s*.58,-s*.18+Math.sin(a)*s*.55,s*.20,'#98a3af');
-    }
-    circle(0,-s*.18,s*.58,'#aab4bf');
-    // stripes
-    ctx.strokeStyle='#788594'; ctx.lineWidth=s*.055; ctx.lineCap='round';
-    for (const dx of [-.22,0,.22]) { ctx.beginPath(); ctx.moveTo(dx*s,-s*.68); ctx.lineTo(dx*s*.75,-s*.48); ctx.stroke(); }
-    // eyes: unimpressed, Dakichi-like
-    for (const side of [-1,1]) {
-      ellipse(side*s*.27,-s*.22,s*.105,s*.075,0,'#fff');
-      circle(side*s*.27,-s*.20,s*.045,'#263645');
-      ctx.strokeStyle='#5f6b78'; ctx.lineWidth=s*.035;
-      ctx.beginPath(); ctx.moveTo(side*s*.38,-s*.31); ctx.lineTo(side*s*.17,-s*.27); ctx.stroke();
-    }
-    ellipse(-s*.42,s*.02,s*.12,s*.065,0,'#ffb7ca88');
-    ellipse(s*.42,s*.02,s*.12,s*.065,0,'#ffb7ca88');
-    // nose and mouth
-    ctx.beginPath(); ctx.moveTo(-s*.055,-s*.02); ctx.lineTo(s*.055,-s*.02); ctx.lineTo(0,s*.045); ctx.closePath();
-    ctx.fillStyle='#e97896'; ctx.fill();
-    const open = mouth;
-    ctx.beginPath(); ctx.ellipse(0,s*(.12+open*.08),s*(.10+open*.13),s*(.025+open*.17),0,0,Math.PI*2);
-    ctx.fillStyle= open>.12 ? '#7c2745' : '#5f6b78'; ctx.fill();
-    if (open>.18) ellipse(0,s*(.16+open*.12),s*.11,s*.045,0,'#ff8fab');
-    // whiskers
-    ctx.strokeStyle='#eef3f7'; ctx.lineWidth=s*.022;
-    for (const side of [-1,1]) for (let i=-1;i<=1;i++) {
-      ctx.beginPath(); ctx.moveTo(side*s*.18,s*.03+i*s*.035);
-      ctx.lineTo(side*s*.72,s*(-.02+i*.10)); ctx.stroke();
-    }
   }
 
   function frame(t) {
     const w = canvas.width, h = canvas.height;
-    current.x = lerp(current.x,target.x,.14);
-    current.y = lerp(current.y,target.y,.14);
-    current.mouth = lerp(current.mouth,target.mouth,.20);
-    current.tilt = lerp(current.tilt,target.tilt,.12);
-    drawBackground(w,h,t);
-    const s = Math.min(w,h)*.24;
+    current.x = lerp(current.x, target.x, .14);
+    current.y = lerp(current.y, target.y, .14);
+    current.mouth = lerp(current.mouth, target.mouth, .20);
+    current.tilt = lerp(current.tilt, target.tilt, .12);
+    if (!drawBackgroundVideo(w, h)) drawBackground(w, h, t);
+    const s = w * (Number(sizeSlider.value) / 100);
     ctx.save();
-    ctx.translate(current.x*w,current.y*h);
+    ctx.translate(current.x * w, current.y * h);
     ctx.rotate(current.tilt);
-    ctx.shadowColor='#17324a33'; ctx.shadowBlur=s*.18; ctx.shadowOffsetY=s*.10;
-    if (character === 'dino') drawDino(s,current.mouth,t); else drawCat(s,current.mouth,t);
+    ctx.shadowColor = '#17324a33'; ctx.shadowBlur = s * .18; ctx.shadowOffsetY = s * .10;
+    drawDino(s, current.mouth, t);
     ctx.restore();
-    const pct = Math.round(current.mouth*100);
+    const pct = Math.round(current.mouth * 100);
     meter.style.width = pct + '%';
     mouthValue.textContent = pct + '%';
     requestAnimationFrame(frame);
