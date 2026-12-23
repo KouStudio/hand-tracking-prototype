@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>だー吉の動画に恐竜を重ねる 試作v6</title>
+<title>だー吉の動画に恐竜を重ねる 試作v7</title>
 <style>
   :root{color-scheme:light dark;--bg:#eaf6ff;--card:#ffffffcc;--text:#17324a;--muted:#5b7286;--accent:#1789c9;--accent2:#ff7aa8;--green:#2f9e5f}
   @media(prefers-color-scheme:dark){:root{--bg:#0d1b28;--card:#162b3dcc;--text:#eef7ff;--muted:#a9bfd1;--accent:#45b7ef;--accent2:#ff8fb5;--green:#3fbf76}}
@@ -255,8 +255,9 @@
     // Palm-to-camera with fingers up keeps the last facing (dead zone).
     let yaw = target.yaw;
     if (Math.abs(fx) > .18) yaw = clamp(fx * 1.55, -1, 1);
-    // Edge-on palm narrows the body (2.5D squash), sign keeps facing side.
-    yaw *= .45 + .55 * clamp(faceOn / .9, 0, 1);
+    // Edge-on palm only slightly narrows the body (v7: was .45, which
+    // made the plush look paper-thin while turning), sign keeps facing.
+    yaw *= .85 + .15 * clamp(faceOn / .9, 0, 1);
     // Pitch: fingers up = head up (-), fingers down = head down (+).
     const pitch = clamp(fy * .9, -1, 1);
     // Roll: deviation of finger direction from straight up.
@@ -587,7 +588,10 @@
     current.y = lerp(current.y, target.y, .14);
     current.mouth = lerp(current.mouth, target.mouth, .20);
     current.tilt = lerp(current.tilt, target.tilt, .10);
-    current.yaw = lerp(current.yaw, target.yaw, .09);
+    // Flip faster when the target facing is on the other side, so the
+    // turn passes through quickly instead of lingering half-turned.
+    const yawRate = (Math.sign(target.yaw || 1) !== Math.sign(current.yaw || 1)) ? .30 : .16;
+    current.yaw = lerp(current.yaw, target.yaw, yawRate);
     current.pitch = lerp(current.pitch, target.pitch, .09);
     current.depth = lerp(current.depth ?? 1, target.depth ?? 1, .08);
     if (!drawBackgroundVideo(w, h)) drawBackground(w, h, t);
@@ -607,10 +611,12 @@
     ctx.save();
     ctx.translate(current.x * w, current.y * h);
     ctx.rotate(current.tilt);
-    // Facing: yaw flips/squashes horizontally (passing through a thin
-    // front view when turning), pitch shears + squashes vertically.
-    const sx = Math.sign(current.yaw || 1) * Math.max(.22, Math.abs(current.yaw));
-    ctx.transform(sx, current.pitch * .28, 0, 1 - Math.abs(current.pitch) * .16, 0, 0);
+    // Facing (v7): yaw flips horizontally, but width is remapped to
+    // 80%..100% so the plush never goes paper-thin mid-turn (was 22%).
+    // A tiny vertical dip at mid-turn sells the rotation instead.
+    const turn = 1 - Math.min(1, Math.abs(current.yaw));
+    const sx = Math.sign(current.yaw || 1) * (.80 + .20 * Math.pow(Math.min(1, Math.abs(current.yaw)), .7));
+    ctx.transform(sx, current.pitch * .28, 0, (1 - Math.abs(current.pitch) * .16) * (1 - turn * .05), 0, 0);
     ctx.shadowColor = 'rgba(23,50,74,.38)'; ctx.shadowBlur = s * .22; ctx.shadowOffsetY = s * .14; ctx.shadowOffsetX = s * .05;
     drawDino(s, current.mouth, t);
     ctx.restore();
